@@ -1,0 +1,89 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>Pixel Art Bleeding Demo</title>
+    <style>
+        body { background: #222; color: #fff; font-family: sans-serif; text-align: center; margin: 0; padding: 20px; }
+        canvas { border: 2px solid #555; image-rendering: pixelated; image-rendering: crisp-edges; width: 200px; height: 200px; margin: 10px; }
+        .container { display: flex; justify-content: center; gap: 40px; }
+        .box { display: flex; flex-direction: column; align-items: center; }
+    </style>
+</head>
+<body>
+
+    <h1>Texture Bleeding in Pixel Art Demo</h1>
+    <p>Demonstrating sub-pixel movement texture bleeding vs padded solution.</p>
+
+    <div class="container">
+        <div class="box">
+            <h3>Without Padding (Bleeding)</h3>
+            <canvas id="badCanvas" width="32" height="32"></canvas>
+            <p>Notice seams/lines when scaled</p>
+        </div>
+        <div class="box">
+            <h3>With 1px Edge Extrusion</h3>
+            <canvas id="goodCanvas" width="32" height="32"></canvas>
+            <p>Clean pixels without artifacts</p>
+        </div>
+    </div>
+
+    <script>
+        // Create an atlas texture in memory containing 4 adjacent colored blocks (simulating sub-sprites)
+        const atlasCanvas = document.createElement('canvas');
+        atlasCanvas.width = 64;
+        atlasCanvas.height = 64;
+        const ctx = atlasCanvas.getContext('2d');
+
+        // Disable smoothing on atlas generation
+        ctx.imageSmoothingEnabled = false;
+
+        // Draw distinct blocks directly next to each other (prone to bleeding)
+        ctx.fillStyle = '#ff0055'; ctx.fillRect(0, 0, 32, 32); // Block A
+        ctx.fillStyle = '#00ffff'; ctx.fillRect(32, 0, 32, 32); // Block B
+
+        // Create an atlas with 1px padding / edge extrusion
+        const paddedAtlas = document.createElement('canvas');
+        paddedAtlas.width = 66;
+        paddedAtlas.height = 34;
+        const pCtx = paddedAtlas.getContext('2d');
+        pCtx.imageSmoothingEnabled = false;
+
+        // Draw block with duplicated edge pixels (Extrusion)
+        // Block A padded
+        pCtx.fillStyle = '#ff0055';
+        pCtx.fillRect(1, 1, 32, 32);
+        // Extrude edges (repeat border pixels)
+        pCtx.fillRect(0, 1, 1, 32); // left
+        pCtx.fillRect(33, 1, 1, 32); // right
+        pCtx.fillRect(1, 0, 32, 1); // top
+        pCtx.fillRect(1, 33, 32, 1); // bottom
+
+        // Render loop simulating sub-pixel camera movement causing bilinear filtering interpolation
+        const badCanvas = document.getElementById('badCanvas');
+        const badCtx = badCanvas.getContext('2d');
+        badCtx.imageSmoothingEnabled = true; // Enables bleeding simulation
+
+        const goodCanvas = document.getElementById('goodCanvas');
+        const goodCtx = goodCanvas.getContext('2d');
+        goodCtx.imageSmoothingEnabled = true;
+
+        let subPixelOffset = 0.25; // Sub-pixel offset causing UV bleeding
+
+        function animate() {
+            // BAD: Samples neighbor colors across atlas boundary due to sub-pixel coordinates
+            badCtx.clearRect(0, 0, 32, 32);
+            badCtx.drawImage(atlasCanvas, 0, 0, 32, 32, subPixelOffset, 0, 32, 32);
+
+            // GOOD: Extruded edges prevent foreign colors from bleeding in
+            goodCtx.clearRect(0, 0, 32, 32);
+            // Notice we sample inside the padded region (1,1) but draw cleanly
+            goodCtx.drawImage(paddedAtlas, 1, 1, 32, 32, subPixelOffset, 0, 32, 32);
+
+            requestAnimationFrame(animate);
+        }
+
+        animate();
+    </script>
+</body>
+</html>
